@@ -1,0 +1,122 @@
+\documentclass[12pt,onecolumn,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=25mm]{geometry}
+\usepackage{booktabs,tabularx}
+\usepackage[authoryear,round]{natbib}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\usepackage[hidelinks]{hyperref}
+
+\title{MONEEG: Bench characterization of a 32-channel EEG acquisition system with hardware event marking}
+\author{%
+\begin{minipage}{0.94\textwidth}
+\centering
+Juli\'an Andr\'es Salazar Parias$^{1}$, Bernardo Andr\'es Cardona Nore\~na$^{1}$,\\
+and Andr\'es Marino \'Alvarez-Meza$^{1}$\\[0.6em]
+\small $^{1}$Laboratorio de Inteligencia Artificial (LIA-UNAL) and\\
+Signal Processing and Recognition Group,\\
+Universidad Nacional de Colombia, Sede Manizales, Colombia
+\end{minipage}}
+\date{Version 0.3 \textbullet{} Technical Note for \textit{Physiological Measurement}}
+
+\begin{document}
+\maketitle
+\begin{abstract}
+\textbf{Objective.} To describe MONEEG, a 32-channel electroencephalography (EEG) acquisition prototype with hardware event marking, and characterize its performance under bench conditions.
+\textbf{Approach.} The evaluation draws on existing tests of input noise with internally shorted inputs, impedance readout with a nominal 9~k$\Omega$ resistor, and wireless acquisition over 400~minutes at 250~Hz.
+\mbox{\textbf{Main results.}} Peak-to-peak noise ranged from 0.83 to 1.05~$\mu$V across channels. With the resistor connected directly, compensated readings ranged from 9.0 to 9.4~k$\Omega$ on channels 1--16 and from 10.0 to 12.1~k$\Omega$ on channels 17--32. In the wireless run, mean end-to-end transmission latency was 45.28~ms and no packet loss was reported.
+\textbf{Significance.} The results describe the prototype under the tested conditions and identify a channel-group difference in impedance readout. They do not establish stimulus-to-EEG timing accuracy.
+\end{abstract}
+
+\noindent\textbf{Keywords:} electroencephalography; instrumentation; wireless acquisition; event marking; bench characterization
+
+\section{Introduction}
+A wireless EEG acquisition system has to digitize low-amplitude signals, maintain a continuous stream and preserve the association between event codes and samples. These are distinct properties: low noise does not establish continuity, and low transport latency does not establish the alignment of a marker with the physical onset of a stimulus. Existing instrumentation includes the 32-channel wireless BEATS acquisition system \citep{Zou2022} and a combined EEG/fNIRS instrument in which acquisition timing is separated from wireless delivery \citep{Barras2026}. These designs provide context, not direct performance comparators.
+
+This Note describes the MONEEG acquisition architecture and consolidates three bench measurements already reported in its source thesis \citep{SalazarParias2026}: shorted-input noise, impedance readout against a known resistor and stability in a continuous wireless run. The hardware event path is described as a design feature rather than treated as an independently validated timing reference.
+
+\section{Methods}
+\subsection{Acquisition and event paths}
+Four ADS1299 devices digitize 32 channels. A bare-metal TM4C1294 microcontroller handles sample acquisition; a Raspberry Pi Compute Module~4 handles downstream processing and wireless streaming. External event codes reach the microcontroller over USB. The frame design carries an event flag and event type alongside EEG data, allowing the receiver to associate a code with an acquisition frame. The host then streams measurements through Lab Streaming Layer (LSL) \citep{Kothe2025,SalazarParias2026}. Figure~\ref{fig:flow} separates code entry from transport to the receiving workstation.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[font=\small, node distance=4mm,
+  flowbox/.style={draw, rounded corners=2pt, align=center, minimum height=10mm, text width=29mm},
+  flowarrow/.style={-{Latex[length=2mm]}, semithick}]
+\node[flowbox] (afe) {ADS1299 array\\32 inputs};
+\node[flowbox,right=of afe] (mcu) {TM4C1294\\EEG and event fields};
+\node[flowbox,right=of mcu] (host) {Raspberry Pi CM4\\processing and LSL};
+\node[flowbox,right=of host] (recv) {Receiving\\workstation};
+\node[flowbox,above=6mm of mcu] (evt) {External event\\code over USB};
+\draw[flowarrow] (afe) -- (mcu);
+\draw[flowarrow] (mcu) -- (host);
+\draw[flowarrow] (host) -- (recv);
+\draw[flowarrow] (evt) -- (mcu);
+\end{tikzpicture}
+\caption{MONEEG signal and event paths, redrawn from the thesis architecture. The wireless measurements concern transport of the stream, not the interval from stimulus onset to its assigned sample.}
+\label{fig:flow}
+\end{figure}
+
+\subsection{Existing bench tests}
+\textit{Shorted-input noise.} The ADS1299 inputs were internally shorted to ground for the noise test. We report the minimum and maximum across channels for the noise standard deviation and peak-to-peak amplitude.
+
+\textit{Resistor check.} A nominal 9~k$\Omega$ resistor was connected in turn to each board-level input. The test used a 31.2~Hz square-wave current of 6~$\mu$A amplitude. The first 10 samples were discarded and the next 32 were processed. The impedance calculation subtracted 2.2~k$\Omega$ for the input filter's series resistance. The thesis also reports 31 readings with the same resistor connected through the electrode assembly.
+
+\textit{Wireless run.} The bench test streamed 32 channels at 250~Hz for 400~minutes. We retain the thesis's latency labels, \emph{end-to-end} and \emph{network-only}; its account of the run does not specify the timestamp boundaries, clock alignment, or packet-counting method. Neither reported latency is a measurement from stimulus onset to EEG.
+
+\section{Results}
+Table~\ref{tab:results} summarizes the bench measurements. Across the shorted inputs, noise standard deviation ranged from 0.13 to 0.15~$\mu$V and peak-to-peak amplitude from 0.83 to 1.05~$\mu$V. With the resistor connected directly, readings were 9.0--9.4~k$\Omega$ for channels 1--16 on the first two ADS1299 devices and 10.0--12.1~k$\Omega$ for channels 17--32 on the last two. With the resistor connected through the electrode assembly, the 31 reported readings ranged from 9.2 to 9.8~k$\Omega$.
+
+The thesis reports mean latencies of 45.28~ms for the end-to-end path and 43.17~ms for the network-only path. Its monitoring procedure reported no packet drops or socket disconnections during the run. This observation does not establish a loss-rate bound.
+
+\begin{table}[htbp]
+\centering
+\caption{Summary of the recorded bench tests. Ranges are observed channel minima and maxima, not confidence intervals.}
+\label{tab:results}
+\begin{tabularx}{\linewidth}{@{}p{0.36\linewidth}X@{}}
+\toprule
+Measurement & Reported bench result \\
+\midrule
+Shorted inputs (32 channels) & 0.13--0.15~$\mu$V standard deviation; 0.83--1.05~$\mu$V peak-to-peak \\
+Direct connection, 9~k$\Omega$ resistor & 9.0--9.4~k$\Omega$ (channels 1--16); 10.0--12.1~k$\Omega$ (channels 17--32) \\
+Through electrode assembly, same resistor & 9.2--9.8~k$\Omega$ (31 reported channels) \\
+Wireless stream (400~min, 250~Hz) & Mean latency: 45.28~ms end-to-end and 43.17~ms network-only. No packet loss or socket disconnection reported. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Discussion and conclusion}
+The shorted-input test characterizes electronic noise under that input condition; it does not quantify noise with electrodes in use. The ranges in Table~\ref{tab:results} are channel extrema, not uncertainty estimates. The resistor check used one nominal load, and the available description does not establish resistor tolerance, calibration traceability, or repeatability. The difference between channel groups in the direct-connector configuration is descriptive; the evidence does not establish its cause or agreement with a calibrated reference.
+
+Embedding the event code in an acquisition frame defines where the code is assigned in the data stream. It does not reveal when the stimulus actually appeared or when the signal became available downstream. At 250~Hz, samples are nominally 4~ms apart; this sampling interval, the event assignment and transport latency are different quantities. No reference measurement of physical stimulus onset is reported here, so absolute alignment error and any advantage over software-only marking remain undetermined.
+
+The bench record therefore supports a technical description of MONEEG and a bounded assessment of its electronic noise, impedance readout and wireless operation. It does not support a claim of timing superiority, clinical performance or reliability beyond the tested conditions.
+
+\section*{Data availability}
+The public thesis provides the \href{https://github.com/Pariasjulian/Master-s-thesis-/blob/0be627e88358f6db686fcddc553977af16f4d2a6/Cap_4/Results.tex\#L36-L81}{noise table}, \href{https://github.com/Pariasjulian/Master-s-thesis-/blob/0be627e88358f6db686fcddc553977af16f4d2a6/Cap_2/Hardware_Architecture.tex\#L319-L395}{resistor measurements}, and \href{https://github.com/Pariasjulian/Master-s-thesis-/blob/0be627e88358f6db686fcddc553977af16f4d2a6/Cap_4/Results.tex\#L234-L250}{wireless summaries}. Access to the underlying bench logs has not been confirmed.
+
+\begin{thebibliography}{9}
+\bibitem[Barras et~al.(2026)]{Barras2026}
+Barras M, Booth L, Bateson A D, Asghar A U R, Zeinali M and Mehmood A 2026
+Toward mobile neuroimaging: design of a multi-modal EEG/fNIRS instrument for real-time use.
+\textit{Sensors} \textbf{26} 1342. \href{https://doi.org/10.3390/s26041342}{doi:10.3390/s26041342}.
+
+\bibitem[Kothe et~al.(2025)]{Kothe2025}
+Kothe C et~al 2025 The lab streaming layer for synchronized multimodal recording.
+\textit{Imaging Neuroscience} \textbf{3} IMAG.a.136.
+\href{https://doi.org/10.1162/IMAG.a.136}{doi:10.1162/IMAG.a.136}.
+
+\bibitem[Salazar Parias(2026)]{SalazarParias2026}
+Salazar Parias J A 2026 \textit{An Embedded Framework for EEG-Based Neurophysiological Data Acquisition to Support ADHD Monitoring}.
+Master's thesis source, Universidad Nacional de Colombia.
+\href{https://github.com/Pariasjulian/Master-s-thesis-/tree/0be627e88358f6db686fcddc553977af16f4d2a6}{Archived source revision}.
+
+\bibitem[Zou et~al.(2022)]{Zou2022}
+Zou B, Zheng Y, Shen M, Luo Y, Li L and Zhang L 2022
+BEATS: an open-source, high-precision, multi-channel EEG acquisition tool system.
+\textit{IEEE Transactions on Biomedical Circuits and Systems} \textbf{16} 1287--1298.
+\href{https://doi.org/10.1109/TBCAS.2022.3230500}{doi:10.1109/TBCAS.2022.3230500}.
+\end{thebibliography}
+\end{document}
